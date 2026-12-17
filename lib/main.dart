@@ -86,6 +86,8 @@ class EventItem {
   String category;
   String location;
   DateTime date;
+  int hour;
+  int minute;
   bool isCompleted;
 
   EventItem({
@@ -95,6 +97,8 @@ class EventItem {
     required this.category,
     required this.location,
     DateTime? date,
+    this.hour = 9,
+    this.minute = 0,
     this.isCompleted = false,
   }) : date = date ?? DateTime.now();
 
@@ -105,6 +109,8 @@ class EventItem {
         'category': category,
         'location': location,
         'date': date.toIso8601String(),
+        'hour': hour,
+        'minute': minute,
         'isCompleted': isCompleted,
       };
 
@@ -115,6 +121,8 @@ class EventItem {
         category: json['category'] as String,
         location: json['location'] as String,
         date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
+        hour: json['hour'] as int? ?? 9,
+        minute: json['minute'] as int? ?? 0,
         isCompleted: json['isCompleted'] as bool? ?? false,
       );
 }
@@ -198,8 +206,8 @@ class _MainShellState extends State<MainShell> {
       event.date.year,
       event.date.month,
       event.date.day,
-      9,
-      0,
+      event.hour,
+      event.minute,
     );
     if (scheduled.isBefore(DateTime.now())) return;
 
@@ -238,8 +246,9 @@ class _MainShellState extends State<MainShell> {
     final isEditing = existingEvent != null;
     final titleController =
         TextEditingController(text: existingEvent?.title ?? '');
-    final timeController = TextEditingController(
-        text: existingEvent?.timeRange ?? 'Today, 4:00 PM');
+    TimeOfDay selectedTime = existingEvent != null
+        ? TimeOfDay(hour: existingEvent.hour, minute: existingEvent.minute)
+        : TimeOfDay.now();
     final locationController =
         TextEditingController(text: existingEvent?.location ?? 'TBD');
     String category = existingEvent?.category ?? _defaultCategory;
@@ -284,15 +293,38 @@ class _MainShellState extends State<MainShell> {
                 ),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: timeController,
-                decoration: InputDecoration(
-                  hintText: 'Time (e.g. Today, 4:00 PM)',
-                  filled: true,
-                  fillColor: AppColors.background,
-                  border: OutlineInputBorder(
+              InkWell(
+                onTap: () async {
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: selectedTime,
+                  );
+                  if (picked != null) {
+                    setModalState(() => selectedTime = picked);
+                  }
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.border),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.access_time,
+                          size: 20, color: AppColors.primary),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Time: ${selectedTime.format(context)}',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -336,9 +368,7 @@ class _MainShellState extends State<MainShell> {
                   onPressed: () {
                     final title = titleController.text.trim();
                     if (title.isNotEmpty) {
-                      final timeRange = timeController.text.trim().isNotEmpty
-                          ? timeController.text.trim()
-                          : 'Today, 4:00 PM';
+                      final timeRange = selectedTime.format(context);
                       final location = locationController.text.trim().isNotEmpty
                           ? locationController.text.trim()
                           : 'TBD';
@@ -346,6 +376,8 @@ class _MainShellState extends State<MainShell> {
                         if (isEditing) {
                           existingEvent.title = title;
                           existingEvent.timeRange = timeRange;
+                          existingEvent.hour = selectedTime.hour;
+                          existingEvent.minute = selectedTime.minute;
                           existingEvent.location = location;
                           existingEvent.category = category;
                           _scheduleNotification(existingEvent);
@@ -354,6 +386,8 @@ class _MainShellState extends State<MainShell> {
                             id: DateTime.now().toIso8601String(),
                             title: title,
                             timeRange: timeRange,
+                            hour: selectedTime.hour,
+                            minute: selectedTime.minute,
                             category: category,
                             location: location,
                             date: _selectedIndex == 1
