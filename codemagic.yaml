@@ -5,6 +5,8 @@ workflows:
     scripts:
       - name: Get Flutter packages
         script: flutter pub get
+      - name: Generate App Icons
+        script: dart run flutter_launcher_icons
       - name: Build Android APK
         script: flutter build apk --release
     artifacts:
